@@ -11,10 +11,15 @@ LLM Council is a 3-stage deliberation system where multiple LLMs collaboratively
 ### Backend Structure (`backend/`)
 
 **`config.py`**
-- Contains `COUNCIL_MODELS` (list of OpenRouter model identifiers)
+- Contains `COUNCIL_MODELS` (list of model identifiers for direct provider APIs)
 - Contains `CHAIRMAN_MODEL` (model that synthesizes final answer)
-- Uses environment variable `OPENROUTER_API_KEY` from `.env`
+- Environment-based model selection via `USE_PRODUCTION_MODELS`:
+  - `true`: Uses powerful production models (Opus 4.5, GPT 5.2, Gemini 3.0 Pro)
+  - `false` (default): Uses cheaper testing models (85-90% cost savings)
+  - Docker automatically sets to `true` via docker-compose.yml
+- Uses API keys from `.env`: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_API_KEY`
 - Backend runs on **port 8001** (NOT 8000 - user had another app on 8000)
+- **Note**: Replaced OpenRouter with direct provider integrations for better control
 
 **`openrouter.py`**
 - `query_model()`: Single async model query
@@ -123,7 +128,11 @@ All backend modules use relative imports (e.g., `from .config import ...`) not a
 All ReactMarkdown components must be wrapped in `<div className="markdown-content">` for proper spacing. This class is defined globally in `index.css`.
 
 ### Model Configuration
-Models are hardcoded in `backend/config.py`. Chairman can be same or different from council members. The current default is Gemini as chairman per user preference.
+Models are configured in `backend/config.py` with automatic environment-based selection:
+- **Production mode** (`USE_PRODUCTION_MODELS=true`): Uses Opus 4.5, GPT 5.2, Gemini 3.0 Pro
+- **Testing mode** (default): Uses cheaper models (Haiku 4.5, GPT 5-mini, Gemini 2.5 Flash Lite)
+- Docker environments automatically use production models via docker-compose.yml
+- Chairman uses Opus 4.5 in production, Haiku 4.5 in testing mode
 
 ## Common Gotchas
 
