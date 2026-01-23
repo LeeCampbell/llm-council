@@ -18,14 +18,21 @@ LLM Council is a 3-stage deliberation system where multiple LLMs collaboratively
   - `false` (default): Uses cheaper testing models (85-90% cost savings)
   - Docker automatically sets to `true` via docker-compose.yml
 - Uses API keys from `.env`: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_API_KEY`
-- Backend runs on **port 8001** (NOT 8000 - user had another app on 8000)
+- Backend runs on **port 8001** locally, **port 9001** in Docker
 - **Note**: Replaced OpenRouter with direct provider integrations for better control
 
-**`openrouter.py`**
-- `query_model()`: Single async model query
+**`llm_client.py`**
+- `query_model()`: Single async model query with automatic provider routing
 - `query_models_parallel()`: Parallel queries using `asyncio.gather()`
+- Routes requests to appropriate provider based on model identifier
 - Returns dict with 'content' and optional 'reasoning_details'
 - Graceful degradation: returns None on failure, continues with successful responses
+
+**`providers/`** - Provider implementations
+- `base.py`: Abstract base class defining provider interface
+- `anthropic_provider.py`: Claude models via Anthropic API
+- `openai_provider.py`: GPT models via OpenAI API
+- `google_provider.py`: Gemini models via Google AI API
 
 **`council.py`** - The Core Logic
 - `stage1_collect_responses()`: Parallel queries to all council models
@@ -98,7 +105,7 @@ This strict format allows reliable parsing while still getting thoughtful evalua
 
 ### De-anonymization Strategy
 - Models receive: "Response A", "Response B", etc.
-- Backend creates mapping: `{"Response A": "openai/gpt-5.1", ...}`
+- Backend creates mapping: `{"Response A": "gpt-5.2", ...}`
 - Frontend displays model names in **bold** for readability
 - Users see explanation that original evaluation used anonymous labels
 - This prevents bias while maintaining transparency
@@ -120,9 +127,16 @@ This strict format allows reliable parsing while still getting thoughtful evalua
 All backend modules use relative imports (e.g., `from .config import ...`) not absolute imports. This is critical for Python's module system to work correctly when running as `python -m backend.main`.
 
 ### Port Configuration
-- Backend: 8001 (changed from 8000 to avoid conflict)
+**Local Development** (using `start.sh` or `python -m backend.main`):
+- Backend: 8001
 - Frontend: 5173 (Vite default)
-- Update both `backend/main.py` and `frontend/src/api.js` if changing
+
+**Docker** (using `docker-compose up`):
+- Nginx (main access): 9000
+- Backend: 9001
+- Frontend: 5173
+
+Update `backend/main.py` and `frontend/src/api.js` if changing local ports.
 
 ### Markdown Rendering
 All ReactMarkdown components must be wrapped in `<div className="markdown-content">` for proper spacing. This class is defined globally in `index.css`.
@@ -152,7 +166,11 @@ Models are configured in `backend/config.py` with automatic environment-based se
 
 ## Testing Notes
 
-Use `test_openrouter.py` to verify API connectivity and test different model identifiers before adding to council. The script tests both streaming and non-streaming modes.
+Test API connectivity by running the backend and making requests to the health endpoint:
+```bash
+curl http://localhost:8001/  # Local
+curl http://localhost:9001/  # Docker
+```
 
 ## Data Flow Summary
 
