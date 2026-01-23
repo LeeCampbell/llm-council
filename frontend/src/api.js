@@ -2,7 +2,10 @@
  * API client for the LLM Council backend.
  */
 
-const API_BASE = 'http://localhost:8001';
+// Use relative URLs when served via nginx, direct backend URL in development
+const API_BASE = window.location.port === '5173'
+  ? 'http://localhost:9001'  // Direct to backend when running Vite dev server standalone
+  : '';  // Relative URLs when accessed via nginx (port 9000)
 
 export const api = {
   /**

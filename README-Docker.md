@@ -12,23 +12,50 @@ This guide explains how to run LLM Council using Docker for local development.
 - **Isolation**: Dependencies are containerized, no conflicts with other projects
 - **Consistent Environment**: Same setup across different machines
 
+## Model Configuration
+
+**Docker uses production models automatically:**
+- **Council Members**: Claude Opus 4.5, GPT 5.2, Gemini 3.0 Pro (latest flagship models)
+- **Chairman**: Claude Opus 4.5 (most powerful model for synthesis)
+
+**Local development uses cheaper testing models** (85-90% cost savings):
+- GPT 5-mini, Gemini 2.5 Flash Lite, Claude Haiku 4.5
+
+This is controlled by the `USE_PRODUCTION_MODELS` environment variable, which is automatically set to `true` in Docker. When running locally without Docker, it defaults to `false` to save on API costs during development.
+
+**Cost comparison:**
+- Production: ~$5/1M input tokens (Claude Opus 4.5)
+- Testing: ~$0.25-$1/1M input tokens (85-90% cheaper)
+
 ## Prerequisites
 
 - **Docker**: Install from [docker.com](https://www.docker.com/get-started)
 - **Docker Compose**: Included with Docker Desktop, or install separately
-- **OpenRouter API Key**: Required for LLM access
+- **API Keys**: Required for accessing LLM providers (see First Time Setup)
 
 ## First Time Setup
 
 ### 1. Create Environment File
 
-Create a `.env` file in the project root with your OpenRouter API key:
+Create a `.env` file in the project root with your API keys:
 
 ```bash
-echo "OPENROUTER_API_KEY=your_api_key_here" > .env
+# Copy the example file
+cp .env.example .env
 ```
 
-Replace `your_api_key_here` with your actual OpenRouter API key.
+Then edit `.env` and add your actual API keys:
+
+```
+ANTHROPIC_API_KEY=sk-ant-api03-your_key_here
+OPENAI_API_KEY=sk-proj-your_key_here
+GOOGLE_API_KEY=AIyour_key_here
+```
+
+**Where to get API keys:**
+- **Anthropic (Claude)**: https://console.anthropic.com/settings/keys
+- **OpenAI (GPT)**: https://platform.openai.com/api-keys
+- **Google (Gemini)**: https://aistudio.google.com/app/apikey
 
 ### 2. Add Custom Hostname (Optional but Recommended)
 
@@ -197,11 +224,13 @@ ports:
   - "9002:9000"  # Change host port (left side)
 ```
 
-### Environment Variable Not Loaded
+### Environment Variables Not Loaded
 
-Ensure `.env` file exists in project root and contains:
+Ensure `.env` file exists in project root and contains all 3 API keys:
 ```
-OPENROUTER_API_KEY=your_actual_key
+ANTHROPIC_API_KEY=sk-ant-api03-your_key_here
+OPENAI_API_KEY=sk-proj-your_key_here
+GOOGLE_API_KEY=AIyour_key_here
 ```
 
 Restart containers after creating/editing `.env`:

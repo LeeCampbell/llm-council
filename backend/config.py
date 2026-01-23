@@ -10,22 +10,26 @@ ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY")
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
 
-# Council members - testing with cheap models
-# Production models:
-#   - "gpt-5.2" ($1.75/1M input)
-#   - "gemini-3.0-pro"
-#   - "claude-opus-4-5-20251101" ($5/1M input)
-# Testing models (85-90% cheaper):
-COUNCIL_MODELS = [
-    "gpt-5-mini",                  # $0.25/1M input (86% cheaper)
-    "gemini-2.5-flash-lite",       # ~90% cheaper
-    "claude-haiku-4-5-20251001",   # $1/1M input (80% cheaper)
-]
+# Council members and chairman
+# Use environment variable to control production vs testing models
+USE_PRODUCTION_MODELS = os.getenv("USE_PRODUCTION_MODELS", "false").lower() == "true"
 
-# Chairman model - also using cheap model for testing
-# Production: "claude-sonnet-4-5-20250929"
-# Testing:
-CHAIRMAN_MODEL = "claude-haiku-4-5-20251001"
+if USE_PRODUCTION_MODELS:
+    # Production models - latest and most powerful
+    COUNCIL_MODELS = [
+        "claude-opus-4-5-20251101",    # $5/1M input - most powerful
+        "gpt-5.2",                      # $1.75/1M input - latest GPT
+        "gemini-3.0-pro",               # Google's flagship
+    ]
+    CHAIRMAN_MODEL = "claude-opus-4-5-20251101"  # Use the most powerful for synthesis
+else:
+    # Testing models (85-90% cheaper) for local development
+    COUNCIL_MODELS = [
+        "gpt-5-mini",                  # $0.25/1M input (86% cheaper)
+        "gemini-2.5-flash-lite",       # ~90% cheaper
+        "claude-haiku-4-5-20251001",   # $1/1M input (80% cheaper)
+    ]
+    CHAIRMAN_MODEL = "claude-haiku-4-5-20251001"
 
 # Model to provider mapping
 MODEL_PROVIDER_MAP = {

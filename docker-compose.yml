@@ -11,8 +11,12 @@ services:
       # Named volume for conversation data persistence
       - conversations-data:/app/data
     environment:
-      # Load API key from .env file
-      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
+      # Load API keys from .env file
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - GOOGLE_API_KEY=${GOOGLE_API_KEY}
+      # Use production models in Docker (powerful models like Opus 4.5, GPT 5.2)
+      - USE_PRODUCTION_MODELS=true
     networks:
       - llmcouncil-network
     restart: unless-stopped
