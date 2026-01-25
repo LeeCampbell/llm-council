@@ -18,12 +18,13 @@ def get_conversation_path(conversation_id: str) -> str:
     return os.path.join(DATA_DIR, f"{conversation_id}.json")
 
 
-def create_conversation(conversation_id: str) -> Dict[str, Any]:
+def create_conversation(conversation_id: str, models: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """
     Create a new conversation.
 
     Args:
         conversation_id: Unique identifier for the conversation
+        models: Optional model selection with council_models and chairman_model
 
     Returns:
         New conversation dict
@@ -36,6 +37,10 @@ def create_conversation(conversation_id: str) -> Dict[str, Any]:
         "title": "New Conversation",
         "messages": []
     }
+
+    # Add models if provided
+    if models:
+        conversation["models"] = models
 
     # Save to file
     path = get_conversation_path(conversation_id)

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import Sidebar from './components/Sidebar';
 import ChatInterface from './components/ChatInterface';
+import ModelSelectionModal from './components/ModelSelectionModal';
 import { api } from './api';
 import './App.css';
 
@@ -9,11 +10,23 @@ function App() {
   const [currentConversationId, setCurrentConversationId] = useState(null);
   const [currentConversation, setCurrentConversation] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [showModelModal, setShowModelModal] = useState(false);
+  const [availableModels, setAvailableModels] = useState(null);
 
-  // Load conversations on mount
+  // Load conversations and models on mount
   useEffect(() => {
     loadConversations();
+    loadModels();
   }, []);
+
+  const loadModels = async () => {
+    try {
+      const models = await api.getModels();
+      setAvailableModels(models);
+    } catch (error) {
+      console.error('Failed to load models:', error);
+    }
+  };
 
   // Load conversation details when selected
   useEffect(() => {
@@ -40,11 +53,16 @@ function App() {
     }
   };
 
-  const handleNewConversation = async () => {
+  const handleNewConversation = () => {
+    setShowModelModal(true);
+  };
+
+  const handleModelConfirm = async (modelConfig) => {
+    setShowModelModal(false);
     try {
-      const newConv = await api.createConversation();
+      const newConv = await api.createConversation(modelConfig);
       setConversations([
-        { id: newConv.id, created_at: newConv.created_at, message_count: 0 },
+        { id: newConv.id, created_at: newConv.created_at, title: newConv.title, message_count: 0 },
         ...conversations,
       ]);
       setCurrentConversationId(newConv.id);
@@ -193,6 +211,12 @@ function App() {
         conversation={currentConversation}
         onSendMessage={handleSendMessage}
         isLoading={isLoading}
+      />
+      <ModelSelectionModal
+        isOpen={showModelModal}
+        onClose={() => setShowModelModal(false)}
+        onConfirm={handleModelConfirm}
+        availableModels={availableModels}
       />
     </div>
   );

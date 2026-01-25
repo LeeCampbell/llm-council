@@ -9,6 +9,17 @@ const API_BASE = window.location.port === '5173'
 
 export const api = {
   /**
+   * Get available models grouped by provider.
+   */
+  async getModels() {
+    const response = await fetch(`${API_BASE}/api/models`);
+    if (!response.ok) {
+      throw new Error('Failed to get models');
+    }
+    return response.json();
+  },
+
+  /**
    * List all conversations.
    */
   async listConversations() {
@@ -21,14 +32,18 @@ export const api = {
 
   /**
    * Create a new conversation.
+   * @param {Object} modelSelection - Optional model selection
+   * @param {string[]} modelSelection.council_models - Models for the council
+   * @param {string} modelSelection.chairman_model - Model for the chairman
    */
-  async createConversation() {
+  async createConversation(modelSelection = null) {
+    const body = modelSelection ? { models: modelSelection } : {};
     const response = await fetch(`${API_BASE}/api/conversations`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({}),
+      body: JSON.stringify(body),
     });
     if (!response.ok) {
       throw new Error('Failed to create conversation');
