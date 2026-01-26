@@ -53,3 +53,12 @@ class Provider(ABC):
             Provider name string
         """
         pass
+
+    @abstractmethod
+    async def list_models(self) -> List[Dict[str, str]]:
+        """List available models from this provider.
+
+        Returns:
+            List of dicts with 'id' and 'name' keys for each available model
+        """
+        pass

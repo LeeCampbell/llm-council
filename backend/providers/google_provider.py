@@ -1,5 +1,7 @@
 """Google Gemini provider integration."""
 
+import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from typing import List, Dict
 import google.generativeai as genai
 from .base import Provider, ProviderResponse
@@ -92,3 +94,35 @@ class GoogleProvider(Provider):
             'google'
         """
         return "google"
+
+    async def list_models(self) -> List[Dict[str, str]]:
+        """List available Gemini models.
+
+        Returns:
+            List of dicts with 'id' and 'name' keys
+        """
+        # Google's SDK is sync, run in thread pool
+        loop = asyncio.get_event_loop()
+        with ThreadPoolExecutor() as pool:
+            models = await loop.run_in_executor(pool, genai.list_models)
+
+        result = []
+        # Exclude patterns for non-chat models
+        exclude_patterns = ["tts", "image", "robotics", "computer-use"]
+        for model in models:
+            # Filter for chat-capable Gemini models
+            if "generateContent" not in model.supported_generation_methods:
+                continue
+            model_id = model.name.replace("models/", "")
+            if not model_id.startswith("gemini-"):
+                continue
+            # Skip models with excluded patterns
+            if any(pattern in model_id.lower() for pattern in exclude_patterns):
+                continue
+            result.append({
+                "id": model_id,
+                "name": model.display_name if model.display_name else model_id
+            })
+        # Sort by id for consistent ordering (newest first)
+        result.sort(key=lambda x: x["id"], reverse=True)
+        return result

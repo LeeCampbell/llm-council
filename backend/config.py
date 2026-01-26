@@ -31,26 +31,8 @@ else:
     ]
     CHAIRMAN_MODEL = "claude-haiku-4-5-20251001"
 
-# Models grouped by provider (for UI selection)
-MODELS_BY_PROVIDER = {
-    "anthropic": [
-        {"id": "claude-opus-4-5-20251101", "name": "Claude Opus 4.5"},
-        {"id": "claude-sonnet-4-5-20250929", "name": "Claude Sonnet 4.5"},
-        {"id": "claude-haiku-4-5-20251001", "name": "Claude Haiku 4.5"},
-    ],
-    "openai": [
-        {"id": "gpt-5.2", "name": "GPT-5.2"},
-        {"id": "gpt-5.2-instant", "name": "GPT-5.2 Instant"},
-        {"id": "gpt-5-mini", "name": "GPT-5 Mini"},
-    ],
-    "google": [
-        {"id": "gemini-3.0-pro", "name": "Gemini 3.0 Pro"},
-        {"id": "gemini-3-pro-latest", "name": "Gemini 3 Pro Latest"},
-        {"id": "gemini-2.5-flash-lite", "name": "Gemini 2.5 Flash Lite"},
-    ],
-}
-
-# Model to provider mapping
+# Model to provider mapping (fallback for backwards compatibility)
+# Dynamic mapping is populated at startup from provider APIs
 MODEL_PROVIDER_MAP = {
     # OpenAI models
     "gpt-5.2": "openai",

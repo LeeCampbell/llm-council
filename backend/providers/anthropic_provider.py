@@ -80,3 +80,24 @@ class AnthropicProvider(Provider):
             'anthropic'
         """
         return "anthropic"
+
+    async def list_models(self) -> List[Dict[str, str]]:
+        """List available Claude models.
+
+        Returns:
+            List of dicts with 'id' and 'name' keys
+        """
+        models = await self.client.models.list()
+        result = []
+        for model in models.data:
+            # Filter for Claude models, exclude old/deprecated versions
+            if (model.id.startswith("claude-") and
+                "claude-1" not in model.id and
+                "claude-2" not in model.id):
+                result.append({
+                    "id": model.id,
+                    "name": model.display_name if model.display_name else model.id
+                })
+        # Sort by id for consistent ordering (newest first)
+        result.sort(key=lambda x: x["id"], reverse=True)
+        return result
