@@ -9,10 +9,11 @@ const API_BASE = window.location.port === '5173'
 
 export const api = {
   /**
-   * Get available models grouped by provider.
+   * Get available models.
+   * @param {boolean} flat - If true, returns flat list with provider/status. If false, returns grouped by provider.
    */
-  async getModels() {
-    const response = await fetch(`${API_BASE}/api/models`);
+  async getModels(flat = false) {
+    const response = await fetch(`${API_BASE}/api/models?flat=${flat}`);
     if (!response.ok) {
       throw new Error('Failed to get models');
     }

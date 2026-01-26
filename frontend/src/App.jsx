@@ -21,7 +21,8 @@ function App() {
 
   const loadModels = async () => {
     try {
-      const models = await api.getModels();
+      // Fetch flat list with provider and status info
+      const models = await api.getModels(true);
       setAvailableModels(models);
     } catch (error) {
       console.error('Failed to load models:', error);

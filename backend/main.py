@@ -11,7 +11,7 @@ import json
 import asyncio
 
 from . import storage
-from .model_discovery import discover_models, get_models_by_provider
+from .model_discovery import discover_models, get_models_by_provider, get_models_flat
 from .council import run_full_council, generate_conversation_title, stage1_collect_responses, stage2_collect_rankings, stage3_synthesize_final, calculate_aggregate_rankings
 
 
@@ -75,8 +75,15 @@ async def root():
 
 
 @app.get("/api/models")
-async def get_models():
-    """Get available models grouped by provider."""
+async def get_models(flat: bool = False):
+    """Get available models.
+
+    Args:
+        flat: If True, return flat list with provider/status info.
+              If False (default), return grouped by provider.
+    """
+    if flat:
+        return get_models_flat()
     return get_models_by_provider()
 
 
