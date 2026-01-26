@@ -75,3 +75,31 @@ class OpenAIProvider(Provider):
             'openai'
         """
         return "openai"
+
+    async def list_models(self) -> List[Dict[str, str]]:
+        """List available GPT models.
+
+        Returns:
+            List of dicts with 'id' and 'name' keys
+        """
+        models = await self.client.models.list()
+        result = []
+        # Exclude patterns for non-chat models
+        exclude_patterns = [
+            "instruct", "vision", "audio", "realtime", "tts",
+            "transcribe", "search", "image", "embedding", "codex"
+        ]
+        for model in models.data:
+            model_id = model.id.lower()
+            # Filter for GPT chat models only
+            if not model.id.startswith("gpt-"):
+                continue
+            # Skip models with excluded patterns
+            if any(pattern in model_id for pattern in exclude_patterns):
+                continue
+            # Create display name from id
+            name = model.id.replace("-", " ").replace(".", " ").title()
+            result.append({"id": model.id, "name": name})
+        # Sort by id for consistent ordering
+        result.sort(key=lambda x: x["id"], reverse=True)
+        return result

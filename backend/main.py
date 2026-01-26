@@ -1,5 +1,6 @@
 """FastAPI backend for LLM Council."""
 
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
@@ -10,10 +11,20 @@ import json
 import asyncio
 
 from . import storage
-from .config import MODELS_BY_PROVIDER
+from .model_discovery import discover_models, get_models_by_provider
 from .council import run_full_council, generate_conversation_title, stage1_collect_responses, stage2_collect_rankings, stage3_synthesize_final, calculate_aggregate_rankings
 
-app = FastAPI(title="LLM Council API")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Lifespan handler for startup and shutdown events."""
+    # Startup: discover available models from providers
+    await discover_models()
+    yield
+    # Shutdown: nothing to clean up
+
+
+app = FastAPI(title="LLM Council API", lifespan=lifespan)
 
 # Enable CORS for local development
 app.add_middleware(
@@ -66,7 +77,7 @@ async def root():
 @app.get("/api/models")
 async def get_models():
     """Get available models grouped by provider."""
-    return MODELS_BY_PROVIDER
+    return get_models_by_provider()
 
 
 @app.get("/api/conversations", response_model=List[ConversationMetadata])

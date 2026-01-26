@@ -9,6 +9,7 @@ from .config import (
     GOOGLE_API_KEY,
     MODEL_PROVIDER_MAP
 )
+from .model_discovery import get_model_provider_map
 
 
 class LLMClient:
@@ -37,6 +38,11 @@ class LLMClient:
         Returns:
             Provider name ('anthropic', 'openai', 'google') or None if not found
         """
+        # First check dynamic map from discovered models
+        dynamic_map = get_model_provider_map()
+        if model in dynamic_map:
+            return dynamic_map[model]
+        # Fall back to static map for backwards compatibility
         return MODEL_PROVIDER_MAP.get(model)
 
     async def query_model(
