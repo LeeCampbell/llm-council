@@ -1,9 +1,8 @@
-"""Google Gemini provider integration."""
+"""Google Gemini provider integration using google-genai v1.x SDK."""
 
-import asyncio
-from concurrent.futures import ThreadPoolExecutor
 from typing import List, Dict
-import google.generativeai as genai
+from google import genai
+from google.genai import types
 from .base import Provider, ProviderResponse
 
 
@@ -17,7 +16,7 @@ class GoogleProvider(Provider):
             api_key: Google API key
         """
         super().__init__(api_key)
-        genai.configure(api_key=api_key)
+        self.client = genai.Client(api_key=api_key)
 
     async def query(
         self,
@@ -36,47 +35,35 @@ class GoogleProvider(Provider):
             ProviderResponse with normalized response
         """
         try:
-            # Create model instance
-            gemini_model = genai.GenerativeModel(model)
-
-            # Convert messages to Gemini format
-            # Google uses 'user' and 'model' roles
-            gemini_messages = []
+            # Convert messages to google-genai Content format
+            contents = []
             for msg in messages:
-                role = msg['role']
-                if role == 'assistant':
-                    role = 'model'  # Gemini uses 'model' instead of 'assistant'
-                gemini_messages.append({
-                    'role': role,
-                    'parts': [msg['content']]
-                })
+                role = "model" if msg["role"] == "assistant" else msg["role"]
+                contents.append(types.Content(
+                    role=role,
+                    parts=[types.Part(text=msg["content"])]
+                ))
 
-            # For single user message, use simpler format
-            if len(gemini_messages) == 1 and gemini_messages[0]['role'] == 'user':
-                # Use generate_content for single-turn conversations
-                response = await gemini_model.generate_content_async(
-                    gemini_messages[0]['parts'][0]
+            # Use async API
+            response = await self.client.aio.models.generate_content(
+                model=model,
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    http_options=types.HttpOptions(timeout=int(timeout * 1000))
                 )
-            else:
-                # Use chat for multi-turn conversations
-                chat = gemini_model.start_chat(history=gemini_messages[:-1])
-                response = await chat.send_message_async(
-                    gemini_messages[-1]['parts'][0]
-                )
+            )
 
-            # Extract content from response
             content = response.text if response.text else ""
 
             return ProviderResponse(
                 content=content,
                 model=model,
                 provider="google",
-                reasoning=None,  # Gemini doesn't expose reasoning separately
+                reasoning=None,
                 error=None
             )
 
         except Exception as e:
-            # Return error response instead of raising
             error_msg = f"Google API error: {str(e)}"
             print(error_msg)
             return ProviderResponse(
@@ -101,19 +88,16 @@ class GoogleProvider(Provider):
         Returns:
             List of dicts with 'id' and 'name' keys
         """
-        # Google's SDK is sync, run in thread pool
-        loop = asyncio.get_event_loop()
-        with ThreadPoolExecutor() as pool:
-            models = await loop.run_in_executor(pool, genai.list_models)
-
         result = []
         # Exclude patterns for non-chat models
         exclude_patterns = ["tts", "image", "robotics", "computer-use"]
-        for model in models:
+
+        async for model in await self.client.aio.models.list():
             # Filter for chat-capable Gemini models
-            if "generateContent" not in model.supported_generation_methods:
+            supported = model.supported_actions or []
+            if "generateContent" not in supported:
                 continue
-            model_id = model.name.replace("models/", "")
+            model_id = model.name.replace("models/", "") if model.name else ""
             if not model_id.startswith("gemini-"):
                 continue
             # Skip models with excluded patterns
@@ -123,6 +107,7 @@ class GoogleProvider(Provider):
                 "id": model_id,
                 "name": model.display_name if model.display_name else model_id
             })
+
         # Sort by id for consistent ordering (newest first)
         result.sort(key=lambda x: x["id"], reverse=True)
         return result
