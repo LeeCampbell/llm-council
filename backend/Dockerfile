@@ -7,8 +7,8 @@ WORKDIR /app
 # Copy dependency files first for layer caching
 COPY pyproject.toml uv.lock ./
 
-# Install dependencies using uv
-RUN uv sync --frozen
+# Regenerate lock file and install dependencies
+RUN uv lock && uv sync --frozen
 
 # Expose the backend port
 EXPOSE 9001
