@@ -5,7 +5,7 @@ from .llm_client import query_models_parallel, query_model
 from .config import COUNCIL_MODELS, CHAIRMAN_MODEL
 
 
-async def stage1_collect_responses(user_query: str, council_models: List[str] = None) -> List[Dict[str, Any]]:
+async def stage1_collect_responses(user_query: str, council_models: List[str] = None) -> Tuple[List[Dict[str, Any]], List[Dict[str, str]]]:
     """
     Stage 1: Collect individual responses from all council models.
 
@@ -14,7 +14,9 @@ async def stage1_collect_responses(user_query: str, council_models: List[str] = 
         council_models: Optional list of models to use (defaults to COUNCIL_MODELS from config)
 
     Returns:
-        List of dicts with 'model' and 'response' keys
+        Tuple of (results list, errors list)
+        - results: List of dicts with 'model' and 'response' keys
+        - errors: List of dicts with 'model' and 'error' keys
     """
     models = council_models if council_models else COUNCIL_MODELS
     messages = [{"role": "user", "content": user_query}]
@@ -22,23 +24,27 @@ async def stage1_collect_responses(user_query: str, council_models: List[str] = 
     # Query all models in parallel
     responses = await query_models_parallel(models, messages)
 
-    # Format results
+    # Format results and collect errors
     stage1_results = []
+    stage1_errors = []
     for model, response in responses.items():
-        if response is not None:  # Only include successful responses
+        if response is not None and response.get('content') is not None:
             stage1_results.append({
                 "model": model,
                 "response": response.get('content', '')
             })
+        else:
+            error_msg = response.get('error', 'Unknown error') if response else 'No response'
+            stage1_errors.append({"model": model, "error": error_msg})
 
-    return stage1_results
+    return stage1_results, stage1_errors
 
 
 async def stage2_collect_rankings(
     user_query: str,
     stage1_results: List[Dict[str, Any]],
     council_models: List[str] = None
-) -> Tuple[List[Dict[str, Any]], Dict[str, str]]:
+) -> Tuple[List[Dict[str, Any]], Dict[str, str], List[Dict[str, str]]]:
     """
     Stage 2: Each model ranks the anonymized responses.
 
@@ -48,7 +54,7 @@ async def stage2_collect_rankings(
         council_models: Optional list of models to use (defaults to COUNCIL_MODELS from config)
 
     Returns:
-        Tuple of (rankings list, label_to_model mapping)
+        Tuple of (rankings list, label_to_model mapping, errors list)
     """
     models = council_models if council_models else COUNCIL_MODELS
     # Create anonymized labels for responses (Response A, Response B, etc.)
@@ -102,10 +108,11 @@ Now provide your evaluation and ranking:"""
     # Get rankings from all council models in parallel
     responses = await query_models_parallel(models, messages)
 
-    # Format results
+    # Format results and collect errors
     stage2_results = []
+    stage2_errors = []
     for model, response in responses.items():
-        if response is not None:
+        if response is not None and response.get('content') is not None:
             full_text = response.get('content', '')
             parsed = parse_ranking_from_text(full_text)
             stage2_results.append({
@@ -113,8 +120,11 @@ Now provide your evaluation and ranking:"""
                 "ranking": full_text,
                 "parsed_ranking": parsed
             })
+        else:
+            error_msg = response.get('error', 'Unknown error') if response else 'No response'
+            stage2_errors.append({"model": model, "error": error_msg})
 
-    return stage2_results, label_to_model
+    return stage2_results, label_to_model, stage2_errors
 
 
 async def stage3_synthesize_final(
@@ -169,7 +179,7 @@ Provide a clear, well-reasoned final answer that represents the council's collec
     # Query the chairman model
     response = await query_model(chairman, messages)
 
-    if response is None:
+    if response is None or response.get('content') is None:
         # Fallback if chairman fails
         return {
             "model": chairman,
@@ -283,9 +293,9 @@ Title:"""
     messages = [{"role": "user", "content": title_prompt}]
 
     # Use gemini-2.5-flash for title generation (fast and cheap)
-    response = await query_model("google/gemini-2.5-flash", messages, timeout=30.0)
+    response = await query_model("gemini-2.5-flash", messages, timeout=30.0)
 
-    if response is None:
+    if response is None or response.get('content') is None:
         # Fallback to a generic title
         return "New Conversation"
 
@@ -318,17 +328,17 @@ async def run_full_council(
         Tuple of (stage1_results, stage2_results, stage3_result, metadata)
     """
     # Stage 1: Collect individual responses
-    stage1_results = await stage1_collect_responses(user_query, council_models)
+    stage1_results, stage1_errors = await stage1_collect_responses(user_query, council_models)
 
     # If no models responded successfully, return error
     if not stage1_results:
         return [], [], {
             "model": "error",
             "response": "All models failed to respond. Please try again."
-        }, {}
+        }, {"stage1_errors": stage1_errors, "stage2_errors": []}
 
     # Stage 2: Collect rankings
-    stage2_results, label_to_model = await stage2_collect_rankings(user_query, stage1_results, council_models)
+    stage2_results, label_to_model, stage2_errors = await stage2_collect_rankings(user_query, stage1_results, council_models)
 
     # Calculate aggregate rankings
     aggregate_rankings = calculate_aggregate_rankings(stage2_results, label_to_model)
@@ -344,7 +354,9 @@ async def run_full_council(
     # Prepare metadata
     metadata = {
         "label_to_model": label_to_model,
-        "aggregate_rankings": aggregate_rankings
+        "aggregate_rankings": aggregate_rankings,
+        "stage1_errors": stage1_errors,
+        "stage2_errors": stage2_errors
     }
 
     return stage1_results, stage2_results, stage3_result, metadata

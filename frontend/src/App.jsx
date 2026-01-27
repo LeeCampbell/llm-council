@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import Sidebar from './components/Sidebar';
 import ChatInterface from './components/ChatInterface';
-import ModelSelectionModal from './components/ModelSelectionModal';
+import CouncilBuilder from './components/CouncilBuilder';
 import { api } from './api';
 import './App.css';
 
@@ -10,8 +10,8 @@ function App() {
   const [currentConversationId, setCurrentConversationId] = useState(null);
   const [currentConversation, setCurrentConversation] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [showModelModal, setShowModelModal] = useState(false);
   const [availableModels, setAvailableModels] = useState(null);
+  const [showBuilder, setShowBuilder] = useState(true); // Start with builder visible
 
   // Load conversations and models on mount
   useEffect(() => {
@@ -33,6 +33,7 @@ function App() {
   useEffect(() => {
     if (currentConversationId) {
       loadConversation(currentConversationId);
+      setShowBuilder(false);
     }
   }, [currentConversationId]);
 
@@ -55,11 +56,13 @@ function App() {
   };
 
   const handleNewConversation = () => {
-    setShowModelModal(true);
+    // Show the council builder
+    setCurrentConversationId(null);
+    setCurrentConversation(null);
+    setShowBuilder(true);
   };
 
-  const handleModelConfirm = async (modelConfig) => {
-    setShowModelModal(false);
+  const handleCouncilConfirm = async (modelConfig) => {
     try {
       const newConv = await api.createConversation(modelConfig);
       setConversations([
@@ -67,6 +70,7 @@ function App() {
         ...conversations,
       ]);
       setCurrentConversationId(newConv.id);
+      setShowBuilder(false);
     } catch (error) {
       console.error('Failed to create conversation:', error);
     }
@@ -74,6 +78,7 @@ function App() {
 
   const handleSelectConversation = (id) => {
     setCurrentConversationId(id);
+    setShowBuilder(false);
   };
 
   const handleSendMessage = async (content) => {
@@ -92,7 +97,9 @@ function App() {
       const assistantMessage = {
         role: 'assistant',
         stage1: null,
+        stage1_errors: null,
         stage2: null,
+        stage2_errors: null,
         stage3: null,
         metadata: null,
         loading: {
@@ -125,6 +132,7 @@ function App() {
               const messages = [...prev.messages];
               const lastMsg = messages[messages.length - 1];
               lastMsg.stage1 = event.data;
+              lastMsg.stage1_errors = event.errors || [];
               lastMsg.loading.stage1 = false;
               return { ...prev, messages };
             });
@@ -144,6 +152,7 @@ function App() {
               const messages = [...prev.messages];
               const lastMsg = messages[messages.length - 1];
               lastMsg.stage2 = event.data;
+              lastMsg.stage2_errors = event.errors || [];
               lastMsg.metadata = event.metadata;
               lastMsg.loading.stage2 = false;
               return { ...prev, messages };
@@ -208,17 +217,18 @@ function App() {
         onSelectConversation={handleSelectConversation}
         onNewConversation={handleNewConversation}
       />
-      <ChatInterface
-        conversation={currentConversation}
-        onSendMessage={handleSendMessage}
-        isLoading={isLoading}
-      />
-      <ModelSelectionModal
-        isOpen={showModelModal}
-        onClose={() => setShowModelModal(false)}
-        onConfirm={handleModelConfirm}
-        availableModels={availableModels}
-      />
+      {showBuilder ? (
+        <CouncilBuilder
+          models={availableModels}
+          onConfirm={handleCouncilConfirm}
+        />
+      ) : (
+        <ChatInterface
+          conversation={currentConversation}
+          onSendMessage={handleSendMessage}
+          isLoading={isLoading}
+        />
+      )}
     </div>
   );
 }
