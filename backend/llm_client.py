@@ -64,14 +64,16 @@ class LLMClient:
         # Get provider for this model
         provider_name = self._get_provider_for_model(model)
         if not provider_name:
-            print(f"Error: No provider mapped for model '{model}'")
-            return None
+            error_msg = f"No provider mapped for model '{model}'"
+            print(f"Error: {error_msg}")
+            return {'content': None, 'error': error_msg}
 
         # Get provider instance
         provider = self.providers.get(provider_name)
         if not provider:
-            print(f"Error: Provider '{provider_name}' not initialized (check API key)")
-            return None
+            error_msg = f"Provider '{provider_name}' not initialized (check API key)"
+            print(f"Error: {error_msg}")
+            return {'content': None, 'error': error_msg}
 
         # Query the provider
         response = await provider.query(model, messages, timeout)
@@ -79,7 +81,7 @@ class LLMClient:
         # Check for errors
         if response.error:
             print(f"Error querying {model}: {response.error}")
-            return None
+            return {'content': None, 'error': response.error}
 
         # Return in OpenRouter-compatible format for backwards compatibility
         return {

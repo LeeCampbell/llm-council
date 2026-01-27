@@ -63,3 +63,37 @@
   color: #333;
   line-height: 1.6;
 }
+
+.stage-errors {
+  background: #fff3cd;
+  border: 1px solid #ffc107;
+  border-radius: 6px;
+  padding: 12px;
+  margin-bottom: 16px;
+}
+
+.stage-error-item {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 4px 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.stage-error-item + .stage-error-item {
+  border-top: 1px solid #ffe082;
+  padding-top: 8px;
+  margin-top: 4px;
+}
+
+.error-model {
+  font-family: monospace;
+  font-weight: 600;
+  color: #856404;
+  white-space: nowrap;
+}
+
+.error-message {
+  color: #664d03;
+}
